@@ -1,27 +1,14 @@
 // Fastest Top-10 Word Frequency Sprint in Node (make.fun).
-//
 // Entry for u-bryanphan-fastest-top-10-word-frequency-sprint-in-b36d0636.
-// Reads the one /input/<id>.in file (lowercase ASCII words a-z separated
-// by whitespace) and writes the ten most frequent words to
-// /output/<id>.out, one per line as "<word> <count>", ordered by count
-// descending, then word ascending in byte order. Fewer than ten distinct
-// words are all written; ties at the tenth place keep the words that come
-// first in byte order.
-//
-// Method: one pass over the raw bytes. Words of up to 16 letters are
-// counted in a custom open-addressing hash table over the buffer itself
-// (start offset, length, count and hash in parallel Int32Arrays); a hash
-// hit is always confirmed by comparing the actual bytes, so hash
-// collisions can never merge two different words. Longer words (the
-// hidden tests hold words of up to 3,000 letters sharing long prefixes,
-// where byte-by-byte comparison of every repeat is the expensive path)
-// are counted in a Map keyed by the word string, letting the engine's
-// native string hashing do that work. The answer is a partial selection
-// of the best ten entries, never a sort of every distinct word.
-//
-// Optional argv overrides (input file, output file) exist only so the
-// program can be tested outside the grader; grading runs `node main.ts`
-// with no arguments.
+// Reads /input/<id>.in, writes the ten most frequent lowercase ASCII
+// words to /output/<id>.out as "<word> <count>" lines, count descending,
+// then word ascending in byte order (ties at tenth keep the earlier word).
+// One pass over the raw bytes: words up to 16 letters are counted in a
+// custom open-addressing table over the buffer (hash hits always confirmed
+// by comparing bytes, so collisions never merge words); longer words go
+// through a string-keyed Map so native hashing handles long shared
+// prefixes. The answer is a partial best-ten selection, never a full sort.
+// Optional argv overrides exist only for testing outside the grader.
 import fs from 'node:fs';
 
 let inPath = process.argv[2];
@@ -35,9 +22,7 @@ if (!inPath) {
 const buf = fs.readFileSync(inPath);
 const n = buf.length;
 
-// Size the table for the file: distinct words cannot exceed the number
-// of words, and the cap keeps the zeroing cost of the arrays bounded on
-// the largest inputs. The table still grows if it ever fills past 70%.
+// Table sized to the file, capped to bound array zeroing; grows past 70%.
 let cap = 1 << 14;
 while (cap < n / 2 && cap < (1 << 20)) cap <<= 1;
 let mask = cap - 1;
@@ -125,10 +110,8 @@ while (i < n) {
   }
 }
 
-// Partial selection: keep the best ten [word, count] pairs sorted by
-// count descending, then word ascending. A candidate that cannot beat
-// the current tenth entry is rejected on its count alone when possible,
-// so most distinct words never get decoded to a string.
+// Partial selection of the best ten [word, count] pairs; candidates that
+// cannot beat tenth place are rejected on count alone, never decoded.
 const top = [];
 function consider(word, cnt) {
   if (top.length === 10) {
